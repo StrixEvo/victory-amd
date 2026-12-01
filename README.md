@@ -20,7 +20,7 @@ NVIDIA and Intel GPUs are not supported.
 
 1. Download the latest zip from [Releases](../../releases) and extract it to a folder on an SSD.
 2. Run `VIctory Launcher.cmd`.
-3. Click `...` next to **Game folder** and pick the folder of your own copy of the game: the one with `game_scarlett_master.exe` and `MicrosoftGame.config` in it.
+3. Click `...` next to **Game executable** and choose the executable from your own game installation.
 4. Click **Warm Shaders** once and let it finish, then click **PLAY**.
 
 The launcher detects your GPU generation, VRAM, RAM and CPU threads and picks settings to match. Settings are saved to `victory.ini` next to the launcher.
@@ -30,22 +30,21 @@ The launcher detects your GPU generation, VRAM, RAM and CPU threads and picks se
 | Option | Choices | Notes |
 |---|---|---|
 | Quality | Auto, High, Medium, Low | Auto: High on 16 GB+ VRAM, Medium on 12 GB, Low below |
-| Resolution | Auto, 1080p, 1440p, 4K | Auto: the profile's own size (Series S 1080p with FSR from 720p, Series X 4K). Another size: the game renders and lays out its HUD for it (the free VI-Ultrawide mod, downloaded once); the game's own upscaler is used then |
+| Resolution | Auto, 1080p, 1440p, 4K | Auto uses the profile's default output size; a custom size changes the host output mode |
 | Console profile | Auto, Series X, Series S | Auto: Series X needs 32 GB RAM and 16 GB VRAM; otherwise Series S |
 | Frame rate | Locked 30, Locked 30 + Frame Gen, Uncapped (unstable) | Frame Gen uses AMD FidelityFX |
 | Ray tracing | Off, Software | Software costs performance |
 | Window | Borderless, Windowed | |
 | F3 overlay at start | Off, On | F3 toggles it in game either way |
 | Mouse and keyboard | On, Off | |
-| Ultrawide | Off, On | Auto: on a monitor wider than 16:9 the free VI-Ultrawide mod is downloaded once (hash-checked) for the right resolution, FOV and HUD |
-| Advanced switches | `VICTORY_NAME=value` or `MIMALLOC_NAME=value` pairs | `;` separated (values may contain spaces); for testing only |
+| Compile shaders first | On, Off | Shows a progress window before play; can be skipped |
+| Advanced switches | `VICTORY_TEXTURE_ROOM_PERCENT=value`, `VICTORY_TEXTURE_KEEP_PERCENT=value` | Separate pairs with spaces or semicolons; for testing only |
 
 | Button | What it does |
 |---|---|
 | PLAY | Starts the game with the settings above |
 | Warm Shaders | Builds the shader cache ahead of time (run once, and after updates) |
 | Fix Shaders | Moves the shader cache aside so it is rebuilt; run Warm Shaders next |
-| Import Save | Imports a save from a zip |
 | Logs | Opens the `logs` folder (one run log and settings file per launch) |
 | Updates | Checks this repository's GitHub releases for a newer version |
 

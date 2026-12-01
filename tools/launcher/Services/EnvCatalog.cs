@@ -42,7 +42,7 @@ public static class EnvCatalog
         ("balanced", "Balanced (Default, 12-16+ GB VRAM)", "Official 16 GB RAM / Auto-VRAM profile. Full safety shields, 4 pipeline workers, 4 thin threads."),
         ("low_commit", "Low-Commit NVMe (16 GB RAM / Small Pagefile)", "Forces VICTORY_FILE_PHYSICAL=1 to keep commit low. Recommended on NVMe SSDs only."),
         ("cbv_exp", "Max FPS Experimental (PORT_CBV)", "Enables experimental constant-buffer port (PORT_CBV=1, PLACE=1, SHADOW=2). Revert if graphical glitches occur."),
-        ("safe", "Safe Mode (8-12 GB VRAM / Live-Budget Fit)", "Verified 8 GB VRAM budgets (65% texture room, 2048 MB targets, 768 MB buffers). Pair with FG OFF when troubleshooting."),
+        ("safe", "Safe Mode (8-12 GB VRAM / Live-Budget Fit)", "Uses strict 8 GB texture budgets on smaller cards and the live DXGI tier policy on 12 GB cards. Pair with FG OFF when troubleshooting."),
         ("wave13_fps", "Wave 13 FPS Experimental (Opt-In)", "Balanced plus HEAP_RECHECK=0, PIPELINE_WAIT_MS=16, LANE_CORE=1. Run Warm Shaders first so pipelines are ready.")
     };
 
@@ -126,7 +126,8 @@ public static class EnvCatalog
         string rootDir,
         string gameDir,
         LauncherPrefs prefs,
-        CustomOverrides? custom)
+        CustomOverrides? custom,
+        double vramGb)
     {
         var env = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -239,7 +240,12 @@ public static class EnvCatalog
                 env["VICTORY_PIPELINE_WORKERS"] = "2";
                 env["VICTORY_SEGMENT_TIGHT"] = "85";
                 env["VICTORY_TEXTURE_KEEP_PERCENT"] = "40";
-                env["VICTORY_TEXTURE_ROOM_PERCENT"] = "65";
+                // These tight values were measured for 8 GB cards. On larger
+                // cards, let the runtime's live DXGI tier policy choose the
+                // texture admission line and target reserve instead of carrying
+                // the 8 GB ceiling into 12 GB sessions.
+                var use8GbBudget = vramGb <= 8.5;
+                env["VICTORY_TEXTURE_ROOM_PERCENT"] = use8GbBudget ? "65" : "auto";
                 env["VICTORY_TEXTURE_STAGE_MB"] = "64";
                 env["VICTORY_STAGING_MAX_MB"] = "96";
                 env["VICTORY_STAGING_IDLE_MS"] = "1000";
@@ -248,7 +254,7 @@ public static class EnvCatalog
                 env["VICTORY_SEND_SPARE_MB"] = "24";
                 env["VICTORY_CARD_BUFFERS_MIN_KB"] = "128";
                 env["VICTORY_CARD_BUFFERS_MB"] = "768";
-                env["VICTORY_CARD_ROOM_FOR_TARGETS_MB"] = "2048";
+                env["VICTORY_CARD_ROOM_FOR_TARGETS_MB"] = use8GbBudget ? "2048" : "auto";
                 env["VICTORY_LIST_IDLE_MOST"] = "128";
                 env["VICTORY_LIST_IDLE_TRIM_S"] = "30";
                 env["VICTORY_LATE_WAIT_LISTS"] = "128";

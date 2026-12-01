@@ -1877,11 +1877,7 @@ pub(crate) fn reduce_levels(address: u64, desc: &[u32; 14], levels: u32) {
 fn room_now(memory: Option<[u64; 4]>) -> bool {
     use std::sync::atomic::Ordering::Relaxed;
     const WITHOUT_BUDGET: u64 = 4 << 30;
-    static LIMIT: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
-    let limit = *LIMIT.get_or_init(|| {
-        let mb = std::env::var("VICTORY_TEXTURE_BUDGET_MB").ok()?;
-        mb.trim().parse::<u64>().ok().map(|mb| mb << 20)
-    });
+    let limit = texture_budget_limit();
     // (With the tiles of the copies made level by level, whose own bytes
     // count as none: `crate::tiles`.)
     let filled = KINDS[1].load(Relaxed) + crate::tiles::given_total();
@@ -1907,6 +1903,15 @@ fn room_now(memory: Option<[u64; 4]>) -> bool {
         }
         None => filled < WITHOUT_BUDGET,
     }
+}
+
+#[cfg(windows)]
+fn texture_budget_limit() -> Option<u64> {
+    static LIMIT: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
+    *LIMIT.get_or_init(|| {
+        let mb = std::env::var("VICTORY_TEXTURE_BUDGET_MB").ok()?;
+        mb.trim().parse::<u64>().ok().map(|mb| mb << 20)
+    })
 }
 
 /// The bytes of the card's memory the texture queue leaves free for
@@ -1957,6 +1962,18 @@ pub(crate) fn room_lately() -> bool {
     let room = room(crate::host::host().and_then(|h| h.video_memory()));
     LAST.store((tenth << 1) | u64::from(room), Relaxed);
     room
+}
+
+/// Whether texture admission currently has room under the live DXGI budget.
+/// `None` means `VICTORY_TEXTURE_BUDGET_MB` is the active admission limit, so
+/// that limit should not trigger reclamation of unrelated card windows.
+#[cfg(windows)]
+pub(crate) fn vram_room_lately() -> Option<bool> {
+    if texture_budget_limit().is_some() {
+        None
+    } else {
+        Some(room_lately())
+    }
 }
 
 /// The share of the card's budget, in percent, up to which host copies of

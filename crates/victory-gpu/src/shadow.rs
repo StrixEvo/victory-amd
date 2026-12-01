@@ -3552,6 +3552,46 @@ fn card_window_idle_ms() -> u64 {
     })
 }
 
+/// Whether idle VRAM windows should be reclaimed at the texture queue's
+/// pressure threshold. Prefer the queue's live admission result because it
+/// includes target and buffer reservations; the raw DXGI threshold remains a
+/// fallback when a manual texture-byte limit makes that result unrelated.
+fn vram_texture_pressure(budget: u64, used: u64, texture_room: Option<bool>, line: u64) -> bool {
+    if budget == 0 {
+        return false;
+    }
+    match texture_room {
+        Some(room) => !room,
+        None => u128::from(used) * 100 >= u128::from(budget) * u128::from(line.min(96)),
+    }
+}
+
+#[cfg(test)]
+mod vram_texture_pressure_tests {
+    use super::vram_texture_pressure;
+
+    #[test]
+    fn queue_reservation_pressure_reclaims_windows_before_raw_vram_threshold() {
+        assert!(vram_texture_pressure(100, 80, Some(false), 90));
+    }
+
+    #[test]
+    fn queue_room_result_is_authoritative_when_available() {
+        assert!(!vram_texture_pressure(100, 95, Some(true), 90));
+    }
+
+    #[test]
+    fn raw_dxgi_threshold_remains_the_fallback() {
+        assert!(!vram_texture_pressure(100, 89, None, 90));
+        assert!(vram_texture_pressure(100, 90, None, 90));
+    }
+
+    #[test]
+    fn missing_dxgi_budget_never_marks_vram_critical() {
+        assert!(!vram_texture_pressure(0, 100, Some(false), 90));
+    }
+}
+
 /// Lets go of the copies of windows outside buffers that nothing names any
 /// more. They were never freed, and the world's streaming keeps asking for
 /// new ones: 648 windows (2.8 GB) when the cutscene began, 974 (4.3 GB)
@@ -3607,13 +3647,18 @@ pub(crate) fn let_go_idle() {
     let card_over = vmem.is_some_and(|[v_budget, v_used, ..]| v_budget > 0 && u128::from(v_used) * 100 >= u128::from(v_budget) * 99);
     let keep_card_windows = ram_tight() && !card_over;
     // Separate VRAM-resident windows (direct card windows / BAR windows) from
-    // NON_LOCAL Shared-RAM windows: the RAM window budget only governs
-    // Shared-RAM windows, while VRAM windows stay resident until local VRAM
-    // crosses (keep_pct + 5)% and are then evicted incrementally (max 8 per
-    // 1-second sweep) so there are zero burst-eviction frame spikes.
+    // NON_LOCAL Shared-RAM windows. Reclaim VRAM windows when texture admission
+    // closes under its full reservation-aware budget, rather than waiting only
+    // for raw DXGI usage to cross a fixed percentage. Eviction stays incremental
+    // (up to 32 per pressure sweep) to avoid burst frame spikes.
+    let texture_room = crate::resource::vram_room_lately();
     let vram_critical = vmem.is_some_and(|[v_budget, v_used, ..]| {
-        let line = crate::residency::vram_policy().texture_room_percent.min(96);
-        v_budget > 0 && u128::from(v_used) * 100 >= u128::from(v_budget) * u128::from(line)
+        vram_texture_pressure(
+            v_budget,
+            v_used,
+            texture_room,
+            crate::residency::vram_policy().texture_room_percent,
+        )
     });
     let vram_emergency = vram_critical
         || vmem.is_some_and(|[v_budget, v_used, ..]| {

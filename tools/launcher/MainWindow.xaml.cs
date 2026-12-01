@@ -266,7 +266,7 @@ public partial class MainWindow : Window
 
         ConfigStore.WriteConfigBat(_rootDir, gameExe);
         ConfigStore.WritePrefs(_rootDir, prefs);
-        var env = EnvCatalog.BuildLaunchEnv(_rootDir, gameDir, prefs, CurrentCustom());
+        var env = EnvCatalog.BuildLaunchEnv(_rootDir, gameDir, prefs, CurrentCustom(), _hw.VramGb);
 
         BtnLaunch.IsEnabled = false;
         TxtLaunchStatus.Text = "Launching RAZDA4A_XEN.exe...";
@@ -445,7 +445,7 @@ public partial class MainWindow : Window
         var dlg = new SaveFileDialog { Filter = "Batch file (*.bat)|*.bat", FileName = "Custom_Preset.bat", InitialDirectory = _rootDir };
         if (dlg.ShowDialog(this) != true) return;
         var gameDir = File.Exists(TxtHomeGameExe.Text) ? (Path.GetDirectoryName(TxtHomeGameExe.Text) ?? "") : "";
-        var env = EnvCatalog.BuildLaunchEnv(_rootDir, gameDir, CurrentPrefs(), CurrentCustom());
+        var env = EnvCatalog.BuildLaunchEnv(_rootDir, gameDir, CurrentPrefs(), CurrentCustom(), _hw.VramGb);
         File.WriteAllText(dlg.FileName, EnvCatalog.ExportAsBat(env), new System.Text.UTF8Encoding(false));
         MessageBox.Show(this, $"Exported UTF-8 (no BOM) batch file:\n{dlg.FileName}", "RAZDA4A XEN", MessageBoxButton.OK, MessageBoxImage.Information);
     }
@@ -552,7 +552,7 @@ public partial class MainWindow : Window
     {
         var gameDir = File.Exists(TxtHomeGameExe.Text) ? (Path.GetDirectoryName(TxtHomeGameExe.Text) ?? "") : "";
         var prefs = CurrentPrefs();
-        var env = EnvCatalog.BuildLaunchEnv(_rootDir, gameDir, prefs, CurrentCustom());
+        var env = EnvCatalog.BuildLaunchEnv(_rootDir, gameDir, prefs, CurrentCustom(), _hw.VramGb);
         var win = new BugReportWindow(_rootDir, _hw, _wave, prefs, env) { Owner = this };
         win.ShowDialog();
     }
